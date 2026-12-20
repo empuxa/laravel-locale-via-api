@@ -30,7 +30,7 @@ jobs:
           # Use a Laravel version compatible with PHP 8.6 session handling.
           - php: 8.6
             stability: prefer-lowest
-            framework: '--with "laravel/framework:>=13.48"'
+            framework: '--with "laravel/framework:~13.48"'
 
     name: P${{ matrix.php }} - ${{ matrix.stability }} - ${{ matrix.os }}
 
