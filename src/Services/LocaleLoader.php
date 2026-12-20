@@ -29,33 +29,48 @@ class LocaleLoader
     {
         abort_unless($this->available($locale), 404, 'Locale not found.');
 
-        $fallback = config('locale-via-api.fallback_locale');
         $data = $this->translations($locale);
-        if (is_string($fallback) && $fallback !== $locale && $this->available($fallback)) {
-            $data = array_replace_recursive($this->translations($fallback), $data);
+        $fallbackLocale = config('locale-via-api.fallback_locale');
+        $fallback = [];
+        if (is_string($fallbackLocale) && $fallbackLocale !== $locale && $this->available($fallbackLocale)) {
+            $fallback = $this->translations($fallbackLocale);
         }
 
         if ($group !== null) {
-            abort_unless(array_key_exists($group, $data), 404, 'Group not found.');
-            $data = [$group => $data[$group]];
+            $filter = [$group => true];
+            $data = array_intersect_key($data, $filter);
+            $fallback = array_intersect_key($fallback, $filter);
+            abort_if($data === [] && $fallback === [], 404, 'Group not found.');
         }
 
         if ($flatten ?? config('locale-via-api.flatten', false)) {
-            // Laravel resolves the first segment as the group. Keep its values on overlap.
-            ksort($data, SORT_STRING);
-            $flat = [];
-            foreach ($data as $name => $translations) {
-                $flat += array_filter(
-                    Arr::dot($translations, $name . '.'),
-                    static fn ($value) => $value !== [],
-                );
-            }
-            $data = $flat;
+            $data = $this->flatten($data) + $this->flatten($fallback);
+        } elseif ($fallback !== []) {
+            $data = array_replace_recursive($fallback, $data);
         }
 
         ksort($data);
 
         return $data;
+    }
+
+    /**
+     * @param  array<string, array<mixed>>  $groups
+     * @return array<string, mixed>
+     */
+    private function flatten(array $groups): array
+    {
+        // Within one locale, Laravel's first-segment group takes precedence.
+        ksort($groups, SORT_STRING);
+        $flat = [];
+        foreach ($groups as $name => $translations) {
+            $flat += array_filter(
+                Arr::dot($translations, $name . '.'),
+                static fn ($value) => $value !== [],
+            );
+        }
+
+        return $flat;
     }
 
     public function clear(string $locale): void

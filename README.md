@@ -83,9 +83,9 @@ Group names follow relative paths. For example, `lang/en/admin/users.php` maps t
 
 Files such as `messages.auth.php` and `messages/auth.php` contribute to the same group. Their keys merge recursively. For duplicate keys, deeper paths win. At equal depth, the lexicographically later relative path wins.
 
-When flattening multiple groups, the shortest matching group wins. For example, `messages.php` defining `auth.title` takes precedence over `messages.auth.php` defining `title`. Unique keys from both groups remain available. Nested responses preserve both groups. An explicit `?group=messages.auth` selects only the dotted group.
+When flattening multiple groups, the shortest matching group wins within each locale. The requested locale always takes precedence over fallback translations, even when the groups differ. For example, `messages.php` defining `auth.title` takes precedence over `messages.auth.php` defining `title`. Unique keys from both groups remain available. Nested responses preserve both groups. An explicit `?group=messages.auth` selects only the dotted group.
 
-A locale needs a directory such as `lang/en` or an enabled, allowed JSON file. Fallback only fills missing keys in an available locale. To request just JSON translations use `?group=%40json`.
+A locale needs a directory such as `lang/en` or an enabled, allowed JSON file. Fallback only fills missing keys in an available locale. In nested responses, `@json` is always an object, even for empty maps or consecutive numeric keys. To request just JSON translations use `?group=%40json`.
 
 ## Caching
 

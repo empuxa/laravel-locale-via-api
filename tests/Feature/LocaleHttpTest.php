@@ -181,3 +181,48 @@ it('ignores empty arrays before resolving overlapping flat keys', function () {
     $groups = $this->getJson('/locales/en')->assertOk()->json('data');
     expect($groups['messages']['auth']['title'])->toBe([]);
 });
+
+it('resolves flat key collisions within each locale before applying fallback', function () {
+    config(['locale-via-api.fallback_locale' => 'en']);
+    File::makeDirectory(lang_path('de'));
+    File::put(lang_path('en/messages.php'), "<?php return ['auth' => ['title' => 'EN', 'hint' => 'Hint']];");
+    File::put(lang_path('de/messages.auth.php'), "<?php return ['title' => 'DE'];");
+
+    expect($this->getJson('/locales/de?flatten=true')->assertOk()->json('data'))->toBe([
+        'messages.auth.hint'  => 'Hint',
+        'messages.auth.title' => 'DE',
+    ]);
+    expect($this->getJson('/locales/de?flatten=true&group=messages')->assertOk()->json('data'))->toBe([
+        'messages.auth.hint'  => 'Hint',
+        'messages.auth.title' => 'EN',
+    ]);
+    expect($this->getJson('/locales/de?flatten=true&group=messages.auth')->assertOk()->json('data'))->toBe([
+        'messages.auth.title' => 'DE',
+    ]);
+    $this->getJson('/locales/de?flatten=true&group=unknown')->assertNotFound();
+});
+
+it('serializes numeric JSON keys as an object without changing PHP lists', function () {
+    config(['locale-via-api.load_json' => true]);
+    File::put(lang_path('en.json'), '{"0":"Null","1":"Eins"}');
+    File::put(lang_path('en/items.php'), "<?php return ['a', 'b'];");
+
+    $response = $this->getJson('/locales/en')->assertOk();
+    $body = json_decode($response->getContent(), false, 512, JSON_THROW_ON_ERROR);
+    expect($body->data->{'@json'})->toBeInstanceOf(stdClass::class)
+        ->and($body->data->{'@json'}->{'0'})->toBe('Null')
+        ->and($body->data->{'@json'}->{'1'})->toBe('Eins')
+        ->and($body->data->items)->toBe(['a', 'b'])
+        ->and($body->meta->hash)->toBe(hash('sha256', json_encode($body->data)));
+
+    expect($this->getJson('/locales/en?group=%40json&flatten=true')->assertOk()->json('data'))->toBe([
+        '@json.0' => 'Null',
+        '@json.1' => 'Eins',
+    ]);
+});
+
+it('preserves an empty JSON object on the wire', function () {
+    config(['locale-via-api.load_json' => true]);
+    File::put(lang_path('de.json'), '{}');
+    $this->getJson('/locales/de')->assertOk()->assertSee('"@json":{}', false);
+});
