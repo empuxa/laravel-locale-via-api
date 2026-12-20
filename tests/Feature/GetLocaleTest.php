@@ -29,7 +29,7 @@ it('uses cache for storing locale data', function () {
         ->andReturnSelf();
 
     Cache::shouldReceive('remember')
-        ->with($cacheKey, $cacheDuration, Mockery::any())
+        ->with(Mockery::pattern('/^' . preg_quote($cacheKey, '/') . ':/'), $cacheDuration, Mockery::any())
         ->once()
         ->andReturn([]);
 

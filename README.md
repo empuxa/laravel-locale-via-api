@@ -35,7 +35,7 @@ Remember to also update the config file `config/locale-via-api.php` to your need
 This package provides two controllers to access your translations via API.
 You must add them to your `routes/api.php` file manually.
 
-### `Empuxa\LocaleViaApi\Http\Controllers\ListLocalesController`
+### `Empuxa\LocaleViaApi\Controllers\ListLocalesController`
 With this controller, you can list any locale that is available in your app.
 For security reasons, it only returns the array from your config and doesn't read the actual files.
 
@@ -43,8 +43,20 @@ For security reasons, it only returns the array from your config and doesn't rea
 Route::get('/locales', ListLocalesController::class);
 ```
 
-By adding `?flatten=true` to the URL, you can get a flat array of all available locales.
+The response contains the configured locales in `data` and their SHA-256 digest in `meta.hash`.
+
+### `Empuxa\LocaleViaApi\Controllers\GetLocaleController`
+This controller returns the contents of a locale directory as JSON.
+If the directory does not exist, it will return an error 404.
+
+```php
+Route::get('/locales/{locale}', GetLocaleController::class);
+```
+
+By adding `?flatten=true` to the URL, you can get a flat array of the requested translations.
 You can also change the default behavior in the config file.
+
+Both examples omit `meta.hash` for brevity.
 
 #### Non-flattened response
 ```json
@@ -72,14 +84,6 @@ You can also change the default behavior in the config file.
         "api.error.422": "Unprocessable Entity."
     }
 }
-```
-
-### `Empuxa\LocaleViaApi\Http\Controllers\GetLocaleController`
-This controller returns the contents of a locale directory as JSON.
-If the directory does not exist, it will return an error 404.
-
-```php
-Route::get('/locales/{locale}', GetLocaleController::class);
 ```
 
 ## Security

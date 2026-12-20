@@ -22,7 +22,7 @@ class GetLocaleController extends Controller
      */
     public function __invoke(Request $request, string $locale): JsonResponse
     {
-        $this->flatten = $request->query('flatten', config('locale-via-api.flatten', false));
+        $this->flatten = $request->boolean('flatten', (bool) config('locale-via-api.flatten', false));
 
         // Ensure locale is valid and exists
         $this->ensureLocaleIsValid($locale);
@@ -58,7 +58,7 @@ class GetLocaleController extends Controller
      */
     private function ensureLocaleExists(string $locale): void
     {
-        abort_unless(File::exists(lang_path($locale)), 404, self::LOCALE_NOT_FOUND);
+        abort_unless(File::isDirectory(lang_path($locale)), 404, self::LOCALE_NOT_FOUND);
     }
 
     /**
@@ -66,7 +66,9 @@ class GetLocaleController extends Controller
      */
     private function getCacheKey(string $locale): string
     {
-        return sprintf('%s%s', config('locale-via-api.cache.prefix', 'locale-via-api:'), $locale);
+        $options = [$this->flatten, config('locale-via-api.load_vendor_files'), config('locale-via-api.vendor_safelist')];
+
+        return config('locale-via-api.cache.prefix', 'locale-via-api:') . $locale . ':' . hash('sha256', serialize($options));
     }
 
     /**
@@ -76,7 +78,7 @@ class GetLocaleController extends Controller
     {
         $data = $this->getLocaleData($locale);
 
-        if (config('locale-via-api.load_vendor_files', true)) {
+        if (config('locale-via-api.load_vendor_files', true) && File::isDirectory(lang_path('vendor'))) {
             // Get vendor directories
             $vendorLocales = File::directories(lang_path('vendor'));
             $safelist = config('locale-via-api.vendor_safelist');
@@ -124,7 +126,7 @@ class GetLocaleController extends Controller
     {
         $data = [];
 
-        if (! File::exists($directory)) {
+        if (! File::isDirectory($directory)) {
             return $data;
         }
 
@@ -136,7 +138,7 @@ class GetLocaleController extends Controller
             }
 
             $relativePath = Str::replaceFirst($directory . DIRECTORY_SEPARATOR, '', $file->getPathname());
-            $fileName = Str::before($relativePath, '.');
+            $fileName = Str::beforeLast($relativePath, '.');
 
             // Convert the relative path to a dot notation key
             $key = Str::replace(DIRECTORY_SEPARATOR, '.', $fileName);
