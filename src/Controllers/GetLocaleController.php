@@ -8,9 +8,12 @@ use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class GetLocaleController extends Controller
 {
+    use FlattensTranslations;
+
     private const LOCALE_NOT_FOUND = 'Locale not found.';
 
     private bool $flatten;
@@ -22,7 +25,7 @@ class GetLocaleController extends Controller
      */
     public function __invoke(Request $request, string $locale): JsonResponse
     {
-        $this->flatten = $request->query('flatten', config('locale-via-api.flatten', false));
+        $this->flatten = $request->boolean('flatten', (bool) config('locale-via-api.flatten', false));
 
         // Ensure locale is valid and exists
         $this->ensureLocaleIsValid($locale);
@@ -44,7 +47,7 @@ class GetLocaleController extends Controller
     /**
      * Ensure the locale is valid.
      *
-     * @throws \Symfony\Component\HttpKernel\Exception\HttpException
+     * @throws HttpException
      */
     private function ensureLocaleIsValid(string $locale): void
     {
@@ -54,11 +57,11 @@ class GetLocaleController extends Controller
     /**
      * Ensure the locale directory exists.
      *
-     * @throws \Symfony\Component\HttpKernel\Exception\HttpException
+     * @throws HttpException
      */
     private function ensureLocaleExists(string $locale): void
     {
-        abort_unless(File::exists(lang_path($locale)), 404, self::LOCALE_NOT_FOUND);
+        abort_unless(File::isDirectory(lang_path($locale)), 404, self::LOCALE_NOT_FOUND);
     }
 
     /**
@@ -66,7 +69,9 @@ class GetLocaleController extends Controller
      */
     private function getCacheKey(string $locale): string
     {
-        return sprintf('%s%s', config('locale-via-api.cache.prefix', 'locale-via-api:'), $locale);
+        $options = [$this->flatten, config('locale-via-api.load_vendor_files'), config('locale-via-api.vendor_safelist')];
+
+        return config('locale-via-api.cache.prefix', 'locale-via-api:') . $locale . ':' . hash('sha256', serialize($options));
     }
 
     /**
@@ -76,7 +81,7 @@ class GetLocaleController extends Controller
     {
         $data = $this->getLocaleData($locale);
 
-        if (config('locale-via-api.load_vendor_files', true)) {
+        if (config('locale-via-api.load_vendor_files', true) && File::isDirectory(lang_path('vendor'))) {
             // Get vendor directories
             $vendorLocales = File::directories(lang_path('vendor'));
             $safelist = config('locale-via-api.vendor_safelist');
@@ -89,10 +94,7 @@ class GetLocaleController extends Controller
                     continue;
                 }
 
-                $data = array_merge_recursive(
-                    $data,
-                    $this->getVendorLocaleData(sprintf('vendor/%s/%s', $vendorName, $locale), $vendorName)
-                );
+                $data += $this->getVendorLocaleData(sprintf('vendor/%s/%s', $vendorName, $locale), $vendorName);
             }
         }
 
@@ -124,58 +126,32 @@ class GetLocaleController extends Controller
     {
         $data = [];
 
-        if (! File::exists($directory)) {
+        if (! File::isDirectory($directory)) {
             return $data;
         }
 
-        $files = File::allFiles($directory);
+        // Apply deeper paths last, breaking ties by relative path on every platform.
+        $files = collect(File::allFiles($directory))->sortBy(static function ($file): array {
+            $path = str_replace('\\', '/', $file->getRelativePathname());
+
+            return [substr_count($path, '/'), $path];
+        });
 
         foreach ($files as $file) {
             if ($file->getExtension() !== 'php') {
                 continue;
             }
 
-            $relativePath = Str::replaceFirst($directory . DIRECTORY_SEPARATOR, '', $file->getPathname());
-            $fileName = Str::before($relativePath, '.');
-
-            // Convert the relative path to a dot notation key
-            $key = Str::replace(DIRECTORY_SEPARATOR, '.', $fileName);
+            $key = str_replace(['/', '\\'], '.', Str::beforeLast($file->getRelativePathname(), '.'));
 
             if ($prefix) {
                 $key = sprintf('%s.%s', $prefix, $key);
             }
 
-            $fileData = File::getRequire($file);
-
-            if ($this->flatten) {
-                $flattenedData = $this->flattenArray($fileData, $key);
-                $data = array_merge($data, $flattenedData);
-            } else {
-                $data[$key] = $fileData;
-            }
+            $data[$key] = array_replace_recursive($data[$key] ?? [], File::getRequire($file));
         }
 
-        return $data;
-    }
-
-    /**
-     * Flatten a multi-dimensional associative array with dot notation keys.
-     */
-    protected function flattenArray(array $array, string $prefix = ''): array
-    {
-        $result = [];
-
-        foreach ($array as $key => $value) {
-            $newKey = $prefix ? $prefix . '.' . $key : $key;
-
-            if (is_array($value)) {
-                $result = array_merge($result, $this->flattenArray($value, $newKey));
-            } else {
-                $result[$newKey] = $value;
-            }
-        }
-
-        return $result;
+        return $this->flatten ? $this->flattenGroups($data) : $data;
     }
 
     /**
