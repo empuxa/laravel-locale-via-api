@@ -38,7 +38,7 @@ jobs:
           coverage: ${{ matrix.coverage || 'none' }}
 
       # Testbench 10 targets Laravel 12, Testbench 11 targets Laravel 13.
-      - run: composer update --with "orchestra/testbench:^${{ matrix.testbench }}.0" --prefer-stable ${{ matrix.flags }} --prefer-dist --no-interaction
+      - run: composer update --with "orchestra/testbench:${{ matrix.testbench }}.*" --prefer-stable ${{ matrix.flags }} --prefer-dist --no-interaction
       - run: composer audit --locked
       - if: matrix.coverage != 'xdebug'
         run: composer test
