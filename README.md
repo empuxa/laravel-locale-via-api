@@ -86,6 +86,8 @@ Both examples omit `meta.hash` for brevity.
 }
 ```
 
+When flattening, the shortest matching group wins. For example, `messages.php` defining `auth.title` takes precedence over `messages.auth.php` defining `title`. Unique keys from both groups remain available. Nested responses preserve both groups.
+
 ## Security
 Since this package reads your lang files (and could theoretically read any other files as well), it is important to protect your API routes.
 **Make sure that you only share the locales that you want to share.**

@@ -3,6 +3,21 @@ name: Tests
 on: [push, pull_request]
 
 jobs:
+  compatibility:
+    # Laravel 9/10 are blocked by Composer advisories. Keep the PHP floor executable.
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.1']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - run: find src config tests -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: php tests/compatibility.php
+
   test:
     runs-on: ${{ matrix.os }}
     strategy:
@@ -11,6 +26,10 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         php: [8.6, 8.5, 8.4, 8.3, 8.2]
         stability: [prefer-lowest, prefer-stable]
+        exclude:
+          # Only current Laravel releases support PHP 8.6's session interface.
+          - php: 8.6
+            stability: prefer-lowest
 
     name: P${{ matrix.php }} - ${{ matrix.stability }} - ${{ matrix.os }}
 

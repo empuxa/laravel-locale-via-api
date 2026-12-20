@@ -11,6 +11,8 @@ use Illuminate\Support\Str;
 
 class GetLocaleController extends Controller
 {
+    use FlattensTranslations;
+
     private const LOCALE_NOT_FOUND = 'Locale not found.';
 
     private bool $flatten;
@@ -91,10 +93,7 @@ class GetLocaleController extends Controller
                     continue;
                 }
 
-                $data = array_merge_recursive(
-                    $data,
-                    $this->getVendorLocaleData(sprintf('vendor/%s/%s', $vendorName, $locale), $vendorName)
-                );
+                $data += $this->getVendorLocaleData(sprintf('vendor/%s/%s', $vendorName, $locale), $vendorName);
             }
         }
 
@@ -147,37 +146,10 @@ class GetLocaleController extends Controller
                 $key = sprintf('%s.%s', $prefix, $key);
             }
 
-            $fileData = File::getRequire($file);
-
-            if ($this->flatten) {
-                $flattenedData = $this->flattenArray($fileData, $key);
-                $data = array_merge($data, $flattenedData);
-            } else {
-                $data[$key] = $fileData;
-            }
+            $data[$key] = File::getRequire($file);
         }
 
-        return $data;
-    }
-
-    /**
-     * Flatten a multi-dimensional associative array with dot notation keys.
-     */
-    protected function flattenArray(array $array, string $prefix = ''): array
-    {
-        $result = [];
-
-        foreach ($array as $key => $value) {
-            $newKey = $prefix ? $prefix . '.' . $key : $key;
-
-            if (is_array($value)) {
-                $result = array_merge($result, $this->flattenArray($value, $newKey));
-            } else {
-                $result[$newKey] = $value;
-            }
-        }
-
-        return $result;
+        return $this->flatten ? $this->flattenGroups($data) : $data;
     }
 
     /**
