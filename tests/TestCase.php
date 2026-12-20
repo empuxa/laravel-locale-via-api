@@ -12,11 +12,4 @@ class TestCase extends \Orchestra\Testbench\TestCase
             LocaleViaApiServiceProvider::class,
         ];
     }
-
-    protected function defineDatabaseMigrations()
-    {
-        $this->loadLaravelMigrations();
-
-        $this->loadMigrationsFrom(__DIR__ . '/../database/migrations');
-    }
 }

@@ -2,13 +2,14 @@
 
 use Empuxa\LocaleViaApi\Controllers\ListLocalesController;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Route;
 
 it('returns a json response with correct structure and data from ListLocalesController', function () {
     $mockedLocales = ['en', 'de'];
 
-    $controller = new ListLocalesController;
+    Route::get('/locales', ListLocalesController::class);
 
-    $response = $controller();
+    $response = $this->getJson('/locales')->assertOk()->baseResponse;
 
     expect($response)->toBeInstanceOf(JsonResponse::class);
 

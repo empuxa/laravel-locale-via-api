@@ -1,7 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Empuxa\LocaleViaApi;
 
+use Empuxa\LocaleViaApi\Commands\ClearLocales;
+use Empuxa\LocaleViaApi\Commands\WarmLocales;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 
@@ -11,6 +15,7 @@ class LocaleViaApiServiceProvider extends PackageServiceProvider
     {
         $package
             ->name('locale-via-api')
-            ->hasConfigFile();
+            ->hasConfigFile()
+            ->hasCommands(ClearLocales::class, WarmLocales::class);
     }
 }

@@ -1,19 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Empuxa\LocaleViaApi\Controllers;
 
+use Empuxa\LocaleViaApi\Services\LocaleLoader;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Routing\Controller;
+use Illuminate\Http\Request;
 
-class ListLocalesController extends Controller
+class ListLocalesController
 {
-    public function __invoke(): JsonResponse
+    public function __invoke(Request $request, LocaleLoader $loader): JsonResponse
     {
-        return response()->json([
-            'data' => config('locale-via-api.locales'),
-            'meta' => [
-                'hash' => hash('sha256', json_encode(config('locale-via-api.locales'))),
-            ],
-        ]);
+        return LocaleResponse::make($request, $loader->locales());
     }
 }
