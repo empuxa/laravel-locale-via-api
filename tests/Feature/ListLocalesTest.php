@@ -1,6 +1,7 @@
 <?php
 
 use Empuxa\LocaleViaApi\Controllers\ListLocalesController;
+use Illuminate\Http\JsonResponse;
 
 it('returns a json response with correct structure and data from ListLocalesController', function () {
     $mockedLocales = ['en', 'de'];
@@ -9,7 +10,7 @@ it('returns a json response with correct structure and data from ListLocalesCont
 
     $response = $controller();
 
-    expect($response)->toBeInstanceOf(Illuminate\Http\JsonResponse::class);
+    expect($response)->toBeInstanceOf(JsonResponse::class);
 
     $responseData = $response->getData(true);
 

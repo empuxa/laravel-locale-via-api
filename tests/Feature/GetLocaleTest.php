@@ -1,9 +1,11 @@
 <?php
 
 use Empuxa\LocaleViaApi\Controllers\GetLocaleController;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 beforeEach(function () {
     File::deleteDirectory(lang_path('en'));
@@ -43,7 +45,7 @@ it('returns a json response with correct structure', function () {
     $request = new Request;
     $response = $controller($request, 'en');
 
-    expect($response)->toBeInstanceOf(Illuminate\Http\JsonResponse::class);
+    expect($response)->toBeInstanceOf(JsonResponse::class);
 
     $responseData = $response->getData(true);
 
@@ -65,7 +67,7 @@ it('returns a json response with correct structure with vendor', function () {
     $request = new Request;
     $response = $controller($request, 'en');
 
-    expect($response)->toBeInstanceOf(Illuminate\Http\JsonResponse::class);
+    expect($response)->toBeInstanceOf(JsonResponse::class);
 
     $responseData = $response->getData(true);
 
@@ -93,7 +95,7 @@ it('returns a json response without vendor files when disabled', function () {
     $request = new Request;
     $response = $controller($request, 'en');
 
-    expect($response)->toBeInstanceOf(Illuminate\Http\JsonResponse::class);
+    expect($response)->toBeInstanceOf(JsonResponse::class);
 
     $responseData = $response->getData(true);
 
@@ -118,7 +120,7 @@ it('returns a flattened json response with correct structure', function () {
     $controller = new GetLocaleController;
     $response = $controller($request, 'en');
 
-    expect($response)->toBeInstanceOf(Illuminate\Http\JsonResponse::class);
+    expect($response)->toBeInstanceOf(JsonResponse::class);
 
     $responseData = $response->getData(true);
 
@@ -152,7 +154,7 @@ it('returns a flattened json response with correct structure with vendor', funct
     $controller = new GetLocaleController;
     $response = $controller($request, 'en');
 
-    expect($response)->toBeInstanceOf(Illuminate\Http\JsonResponse::class);
+    expect($response)->toBeInstanceOf(JsonResponse::class);
 
     $responseData = $response->getData(true);
 
@@ -179,21 +181,21 @@ it('returns 404 for path traversal attempts', function () {
     $request = new Request;
 
     $controller($request, '../../../etc/passwd');
-})->throws(Symfony\Component\HttpKernel\Exception\HttpException::class);
+})->throws(HttpException::class);
 
 it('returns 404 for non-whitelisted locale', function () {
     $controller = new GetLocaleController;
     $request = new Request;
 
     $controller($request, 'fr');
-})->throws(Symfony\Component\HttpKernel\Exception\HttpException::class);
+})->throws(HttpException::class);
 
 it('returns 404 for locale with special characters', function () {
     $controller = new GetLocaleController;
     $request = new Request;
 
     $controller($request, 'en/../de');
-})->throws(Symfony\Component\HttpKernel\Exception\HttpException::class);
+})->throws(HttpException::class);
 
 it('respects vendor safelist configuration', function () {
     config(['locale-via-api.load_vendor_files' => true]);

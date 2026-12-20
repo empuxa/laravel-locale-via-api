@@ -8,6 +8,7 @@ use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class GetLocaleController extends Controller
 {
@@ -46,7 +47,7 @@ class GetLocaleController extends Controller
     /**
      * Ensure the locale is valid.
      *
-     * @throws \Symfony\Component\HttpKernel\Exception\HttpException
+     * @throws HttpException
      */
     private function ensureLocaleIsValid(string $locale): void
     {
@@ -56,7 +57,7 @@ class GetLocaleController extends Controller
     /**
      * Ensure the locale directory exists.
      *
-     * @throws \Symfony\Component\HttpKernel\Exception\HttpException
+     * @throws HttpException
      */
     private function ensureLocaleExists(string $locale): void
     {
