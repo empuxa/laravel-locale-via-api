@@ -127,3 +127,22 @@ it('ignores non-PHP files and provides a stable hash across fresh reads', functi
     expect($this->getJson('/locales/en')->assertOk()->json('meta.hash'))->toBe($first);
     $this->getJson('/locales/en?group[]=auth')->assertBadRequest();
 });
+
+it('prefers the Laravel group when dotted paths produce the same flat key', function () {
+    File::put(lang_path('en/messages.php'), "<?php return ['auth' => ['title' => 'A']];");
+    File::put(lang_path('en/messages.auth.php'), "<?php return ['title' => 'B', 'extra' => 'Extra'];");
+    File::put(lang_path('en/admin.php'), "<?php return ['v2' => ['users' => ['title' => 'Users']]];");
+    File::makeDirectory(lang_path('en/admin.v2'));
+    File::put(lang_path('en/admin.v2/users.php'), "<?php return ['title' => 'Other'];");
+
+    app('translation.loader')->addPath(lang_path());
+    $flat = $this->getJson('/locales/en?flatten=true')->assertOk()->json('data');
+    expect(__('messages.auth.title', [], 'en'))->toBe('A')
+        ->and($flat['messages.auth.title'])->toBe(__('messages.auth.title', [], 'en'))
+        ->and($flat['messages.auth.extra'])->toBe('Extra')
+        ->and($flat['admin.v2.users.title'])->toBe('Users');
+
+    $groups = $this->getJson('/locales/en')->assertOk()->json('data');
+    expect($groups['messages.auth']['title'])->toBe('B')
+        ->and($groups['messages']['auth']['title'])->toBe('A');
+});

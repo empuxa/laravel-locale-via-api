@@ -33,7 +33,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: mbstring, dom, curl, xml, zip, sqlite3, pdo_sqlite
+          extensions: fileinfo, mbstring, dom, curl, xml, zip, sqlite3, pdo_sqlite
           tools: composer:v2
           coverage: ${{ matrix.coverage || 'none' }}
 

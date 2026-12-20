@@ -41,7 +41,13 @@ class LocaleLoader
         }
 
         if ($flatten ?? config('locale-via-api.flatten', false)) {
-            $data = array_filter(Arr::dot($data), static fn ($value) => $value !== []);
+            // Laravel resolves the first segment as the group. Keep its values on overlap.
+            ksort($data, SORT_STRING);
+            $flat = [];
+            foreach ($data as $name => $translations) {
+                $flat += Arr::dot($translations, $name . '.');
+            }
+            $data = array_filter($flat, static fn ($value) => $value !== []);
         }
 
         ksort($data);

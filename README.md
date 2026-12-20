@@ -81,6 +81,8 @@ Only use trusted locale names and files. PHP translation files execute on the se
 
 Group names follow relative paths. For example, `lang/en/admin/users.php` maps to `admin.users` and `lang/vendor/demo/en/ui.php` maps to `vendor.demo.ui`. Use unique group names. A dotted filename such as `admin.users.php` produces the same group as `admin/users.php`. Both the vendor safelist and the group list apply to vendor files.
 
+When flattening multiple groups, the shortest matching group wins. For example, `messages.php` defining `auth.title` takes precedence over `messages.auth.php` defining `title`. Unique keys from both groups remain available. Nested responses preserve both groups. An explicit `?group=messages.auth` selects only the dotted group.
+
 A locale needs a directory such as `lang/en` or an enabled, allowed JSON file. Fallback only fills missing keys in an available locale. To request just JSON translations use `?group=%40json`.
 
 ## Caching
