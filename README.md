@@ -6,115 +6,112 @@
 
 ![Banner](https://banners.beyondco.de/Laravel%20Locale%20Via%20API.png?theme=light&packageManager=composer+require&packageName=empuxa%2Flaravel-locale-via-api&pattern=architect&style=style_1&description=&md=1&showWatermark=0&fontSize=100px&images=https%3A%2F%2Flaravel.com%2Fimg%2Flogomark.min.svg)
 
-This package lets you share your local translations via API, so that any app can use them. 
-To do so, it converts your PHP lang files to JSON.
-
-## Requirements
-1. You must provide your lang files within folders, such as `lang/en` or `lang/de`.
-2. The lang files must be in PHP format, such as `lang/en/validation.php`.
-3. Must secure the API routes and its patterns on your own.
+Expose selected Laravel translations as JSON. Clients can request a single group, flatten nested keys and use HTTP conditional requests to avoid downloading unchanged data.
 
 ## Installation
 
-This package requires Laravel 9.33+.
-You can install the package via composer:
+Version 4 supports Laravel 12 with PHP 8.3–8.5 and Laravel 13 with PHP 8.3–8.6.
 
 ```bash
 composer require empuxa/laravel-locale-via-api
+php artisan vendor:publish --tag=locale-via-api-config
 ```
 
-Afterward, you might want to copy the vendor files:
-
-```bash
-php artisan vendor:publish --provider="Empuxa\LocaleViaApi\LocaleViaApiServiceProvider"
-```
-
-Remember to also update the config file `config/locale-via-api.php` to your needs!
-
-## Usage
-This package provides two controllers to access your translations via API.
-You must add them to your `routes/api.php` file manually.
-
-### `Empuxa\LocaleViaApi\Controllers\ListLocalesController`
-With this controller, you can list any locale that is available in your app.
-For security reasons, it only returns the array from your config and doesn't read the actual files.
+Edit [config/locale-via-api.php](config/locale-via-api.php) to select your locales and files. The package registers no routes. Add routes to `routes/api.php` with your application's authentication middleware. This example uses Sanctum.
 
 ```php
-Route::get('/locales', ListLocalesController::class);
+use Empuxa\LocaleViaApi\Controllers\GetLocaleController;
+use Empuxa\LocaleViaApi\Controllers\ListLocalesController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/locales', ListLocalesController::class);
+    Route::get('/locales/{locale}', GetLocaleController::class);
+});
 ```
 
-The response contains the configured locales in `data` and their SHA-256 digest in `meta.hash`.
+## API
 
-### `Empuxa\LocaleViaApi\Controllers\GetLocaleController`
-This controller returns the contents of a locale directory as JSON.
-If the directory does not exist, it will return an error 404.
+`GET /api/locales` lists the configured locales, including those with no files on disk.
 
-```php
-Route::get('/locales/{locale}', GetLocaleController::class);
-```
-
-By adding `?flatten=true` to the URL, you can get a flat array of the requested translations.
-You can also change the default behavior in the config file.
-
-Both examples omit `meta.hash` for brevity.
-
-#### Non-flattened response
 ```json
 {
-    "data": {
-        "api": {
-            "error": {
-                "401": "Unauthenticated.",
-                "403": "Forbidden.",
-                "404": "Not Found.",
-                "422": "Unprocessable Entity."
-            }
-        }
-    }
+    "data": ["en", "de"],
+    "meta": {"hash": "ff1c7894602fb13deda1c6bc495a81b2473af679201f6752efd1cc22528b0963"}
 }
 ```
 
-#### Flattened response
+Given `lang/en/auth.php` returning `['title' => 'Sign in']`, `GET /api/locales/en?group=auth` returns the following response.
+
 ```json
 {
-    "data": {
-        "api.error.401": "Unauthenticated.",
-        "api.error.403": "Forbidden.",
-        "api.error.404": "Not Found.",
-        "api.error.422": "Unprocessable Entity."
-    }
+    "data": {"auth": {"title": "Sign in"}},
+    "meta": {"hash": "218371cfb8b9993f8a54372b2c17f7e77b0ade7f5c241f5a57d120fbdb92a1d1"}
 }
 ```
 
-## Security
-Since this package reads your lang files (and could theoretically read any other files as well), it is important to protect your API routes.
-**Make sure that you only share the locales that you want to share.**
-Add route pattern to do so.
+`GET /api/locales/en?group=auth&flatten=true` returns dot-separated keys.
 
-### Security Best Practices
+```json
+{
+    "data": {"auth.title": "Sign in"},
+    "meta": {"hash": "bcdc44a26380f71cca0bdee36fdc77e1bb9cc52e23c58731ce0386783bd7b719"}
+}
+```
 
-1. **Protect your routes** - Always use authentication middleware on the locale API routes:
-   ```php
-   Route::middleware('auth:sanctum')->group(function () {
-       Route::get('/locales', ListLocalesController::class);
-       Route::get('/locales/{locale}', GetLocaleController::class);
-   });
-   ```
+Omit `group` to fetch all allowed groups. Set `flatten` to `true`, `1`, `false` or `0` to override the configured default. Empty arrays are omitted when flattening. Unknown or unavailable locales and missing or excluded groups return HTTP 404.
 
-2. **Restrict locale patterns** - Use route constraints to limit valid locale values:
-   ```php
-   Route::get('/locales/{locale}', GetLocaleController::class)
-       ->where('locale', '[a-z]{2}');
-   ```
+Both endpoints return a private response with an `ETag` based on the SHA-256 hash of the JSON-encoded data. Send the quoted ETag back in `If-None-Match` on the next request to the same URL. Matching responses return HTTP 304 with an empty body.
 
-3. **Protect your lang directory** - This package uses `File::getRequire()` which executes PHP code from locale files. Never allow untrusted users to write to your `lang/` directory.
+To load translations directly, inject `Empuxa\LocaleViaApi\Services\LocaleLoader` and call `$loader->load('en', flatten: true, group: 'auth')`.
 
-4. **Use vendor safelist** - If you enable `load_vendor_files`, consider using the `vendor_safelist` config option to restrict which vendor packages are exposed.
+## Selecting translations
 
-## Testing
+Only use trusted locale names and files. PHP translation files execute on the server and must return arrays. Keep user uploads outside the language directory. Review the files you expose before enabling routes.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `locales` | `['en', 'de']` | Exact list of allowed locale names |
+| `groups` | `null` | Exact list of exposed groups. By default all groups are included. Use `[]` to allow none. |
+| `flatten` | `false` | Flatten nested translation keys by default |
+| `load_vendor_files` | `true` | Read published packages under `lang/vendor` when present |
+| `vendor_safelist` | `null` | Limit vendor packages by directory name. Use `[]` to exclude all. |
+| `load_json` | `false` | Read `lang/{locale}.json` as a flat object of strings in the reserved `@json` group |
+| `fallback_locale` | `null` | Fill missing keys recursively from another configured, available locale |
+
+Group names follow relative paths. For example, `lang/en/admin/users.php` maps to `admin.users` and `lang/vendor/demo/en/ui.php` maps to `vendor.demo.ui`. Use unique group names. A dotted filename such as `admin.users.php` produces the same group as `admin/users.php`. Both the vendor safelist and the group list apply to vendor files.
+
+A locale needs a directory such as `lang/en` or an enabled, allowed JSON file. Fallback only fills missing keys in an available locale. To request just JSON translations use `?group=%40json`.
+
+## Caching
+
+Caching is disabled by default. Set `cache.enabled` to `true`. The default `cache.driver` of `null` selects the application's default store. Use a persistent store such as Redis for cross-request caching. The default lifetime is 3600 seconds. Use a unique `cache.prefix` for applications sharing a store.
+
+The cache stores translations before filtering the requested group, merging the fallback and flattening. Changing the configured allowlists selects a new cache key. Old keys expire according to their original lifetime. After editing translation files, run either command.
 
 ```bash
+php artisan locale-via-api:clear  # Remove entries for the current configuration
+php artisan locale-via-api:warm   # Refresh all available locales immediately
+```
+
+## Upgrading from v3
+
+- Update PHP and Laravel to a supported combination before requiring `^4.0`.
+- Compare your published config with the [new defaults](config/locale-via-api.php). Explicitly enable caching if you used a persistent driver. The new cache keys will populate on first use.
+- Existing route declarations still work. For direct calls or subclasses of the old controllers, move translation loading to `LocaleLoader`.
+- Check dotted filenames and reserve the `@json` group when enabling JSON. JSON and fallback are opt-in.
+
+## Development
+
+```bash
+composer install
 composer test
+composer test:coverage  # Requires Xdebug or PCOV
+composer pint           # Apply formatting
+composer lint           # Check formatting
+composer analyse        # Run Larastan
+composer pre-commit     # Validate, lint, analyse and test
+composer audit --locked
 ```
 
 ## Changelog

@@ -15,10 +15,6 @@
   <logging>
     <junit outputFile="build/report.junit.xml"/>
   </logging>
-  <php>
-    <env name="DB_CONNECTION" value="testing"/>
-    <env name="FILESYSTEM_DISK" value="local"/>
-  </php>
   <source>
     <include>
       <directory suffix=".php">./src</directory>
