@@ -57,3 +57,24 @@ it('prefers the Laravel group when dotted paths produce the same flat key', func
     expect($groups['messages.auth']['title'])->toBe('B')
         ->and($groups['messages']['auth']['title'])->toBe('A');
 });
+
+it('merges dotted and nested files that normalize to the same group', function () {
+    File::makeDirectory(lang_path('en/messages'));
+    File::put(lang_path('en/messages.auth.php'), "<?php return ['extra' => 'Extra', 'form' => ['hint' => 'Hint', 'label' => 'Dotted']];");
+    File::put(lang_path('en/messages/auth.php'), "<?php return ['title' => 'Login', 'form' => ['label' => 'Nested']];");
+
+    $groups = $this->getJson('/locales/en')->assertOk()->json('data');
+    expect($groups['messages.auth'])->toEqual([
+        'extra' => 'Extra',
+        'title' => 'Login',
+        'form'  => ['hint' => 'Hint', 'label' => 'Nested'],
+    ]);
+
+    $flat = $this->getJson('/locales/en?flatten=true')->assertOk()->json('data');
+    expect($flat)->toBe([
+        'messages.auth.extra'      => 'Extra',
+        'messages.auth.form.hint'  => 'Hint',
+        'messages.auth.form.label' => 'Nested',
+        'messages.auth.title'      => 'Login',
+    ]);
+});

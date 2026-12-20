@@ -86,6 +86,8 @@ Both examples omit `meta.hash` for brevity.
 }
 ```
 
+Files such as `messages.auth.php` and `messages/auth.php` contribute to the same group. Their keys merge recursively. For duplicate keys, deeper paths win. At equal depth, the lexicographically later relative path wins.
+
 When flattening, the shortest matching group wins. For example, `messages.php` defining `auth.title` takes precedence over `messages.auth.php` defining `title`. Unique keys from both groups remain available. Nested responses preserve both groups.
 
 ## Security

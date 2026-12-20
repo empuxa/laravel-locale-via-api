@@ -130,24 +130,25 @@ class GetLocaleController extends Controller
             return $data;
         }
 
-        $files = File::allFiles($directory);
+        // Apply deeper paths last, breaking ties by relative path on every platform.
+        $files = collect(File::allFiles($directory))->sortBy(static function ($file): array {
+            $path = str_replace('\\', '/', $file->getRelativePathname());
+
+            return [substr_count($path, '/'), $path];
+        });
 
         foreach ($files as $file) {
             if ($file->getExtension() !== 'php') {
                 continue;
             }
 
-            $relativePath = Str::replaceFirst($directory . DIRECTORY_SEPARATOR, '', $file->getPathname());
-            $fileName = Str::beforeLast($relativePath, '.');
-
-            // Convert the relative path to a dot notation key
-            $key = Str::replace(DIRECTORY_SEPARATOR, '.', $fileName);
+            $key = str_replace(['/', '\\'], '.', Str::beforeLast($file->getRelativePathname(), '.'));
 
             if ($prefix) {
                 $key = sprintf('%s.%s', $prefix, $key);
             }
 
-            $data[$key] = File::getRequire($file);
+            $data[$key] = array_replace_recursive($data[$key] ?? [], File::getRequire($file));
         }
 
         return $this->flatten ? $this->flattenGroups($data) : $data;
