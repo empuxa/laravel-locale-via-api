@@ -45,9 +45,12 @@ class LocaleLoader
             ksort($data, SORT_STRING);
             $flat = [];
             foreach ($data as $name => $translations) {
-                $flat += Arr::dot($translations, $name . '.');
+                $flat += array_filter(
+                    Arr::dot($translations, $name . '.'),
+                    static fn ($value) => $value !== [],
+                );
             }
-            $data = array_filter($flat, static fn ($value) => $value !== []);
+            $data = $flat;
         }
 
         ksort($data);

@@ -167,3 +167,17 @@ it('merges dotted and nested files that normalize to the same group', function (
         'messages.auth.title'      => 'Login',
     ]);
 });
+
+it('ignores empty arrays before resolving overlapping flat keys', function () {
+    File::put(lang_path('en/messages.php'), "<?php return ['auth' => ['title' => [], 'hint' => '', 'unused' => []]];");
+    File::put(lang_path('en/messages.auth.php'), "<?php return ['title' => 'Login', 'hint' => 'Other'];");
+
+    $flat = $this->getJson('/locales/en?flatten=true')->assertOk()->json('data');
+    expect($flat)->toBe([
+        'messages.auth.hint'  => '',
+        'messages.auth.title' => 'Login',
+    ]);
+
+    $groups = $this->getJson('/locales/en')->assertOk()->json('data');
+    expect($groups['messages']['auth']['title'])->toBe([]);
+});
