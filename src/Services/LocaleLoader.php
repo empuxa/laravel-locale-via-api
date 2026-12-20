@@ -134,7 +134,14 @@ class LocaleLoader
             return $data;
         }
 
-        foreach (File::allFiles($directory) as $file) {
+        // Apply deeper paths last, breaking ties by relative path on every platform.
+        $files = collect(File::allFiles($directory))->sortBy(static function ($file): array {
+            $path = str_replace('\\', '/', $file->getRelativePathname());
+
+            return [substr_count($path, '/'), $path];
+        });
+
+        foreach ($files as $file) {
             if ($file->getExtension() !== 'php') {
                 continue;
             }
@@ -148,7 +155,7 @@ class LocaleLoader
             if (! is_array($translations)) {
                 throw new UnexpectedValueException("Translation group {$group} must return an array.");
             }
-            $data[$group] = $translations;
+            $data[$group] = array_replace_recursive($data[$group] ?? [], $translations);
         }
 
         return $data;

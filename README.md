@@ -79,7 +79,9 @@ Only use trusted locale names and files. PHP translation files execute on the se
 | `load_json` | `false` | Read `lang/{locale}.json` as a flat object of strings in the reserved `@json` group |
 | `fallback_locale` | `null` | Fill missing keys recursively from another configured, available locale |
 
-Group names follow relative paths. For example, `lang/en/admin/users.php` maps to `admin.users` and `lang/vendor/demo/en/ui.php` maps to `vendor.demo.ui`. Use unique group names. A dotted filename such as `admin.users.php` produces the same group as `admin/users.php`. Both the vendor safelist and the group list apply to vendor files.
+Group names follow relative paths. For example, `lang/en/admin/users.php` maps to `admin.users` and `lang/vendor/demo/en/ui.php` maps to `vendor.demo.ui`. Both the vendor safelist and the group list apply to vendor files.
+
+Files such as `messages.auth.php` and `messages/auth.php` contribute to the same group. Their keys merge recursively. For duplicate keys, deeper paths win. At equal depth, the lexicographically later relative path wins.
 
 When flattening multiple groups, the shortest matching group wins. For example, `messages.php` defining `auth.title` takes precedence over `messages.auth.php` defining `title`. Unique keys from both groups remain available. Nested responses preserve both groups. An explicit `?group=messages.auth` selects only the dotted group.
 
